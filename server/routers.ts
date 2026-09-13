@@ -5,6 +5,11 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import {
+  MAX_DOCUMENT_UPLOAD_BASE64_CHARS,
+  MAX_DOCUMENT_UPLOAD_BYTES,
+  formatDocumentUploadLimit,
+} from "../shared/documentUpload";
+import {
   getProjectsByUserId,
   getProjectById,
   getProjectRole,
@@ -821,7 +826,7 @@ const documentsRouter = router({
     .input(z.object({
       projectId: z.number(),
       filename: z.string(),
-      fileBase64: z.string().max(15_000_000),
+      fileBase64: z.string().min(1).max(MAX_DOCUMENT_UPLOAD_BASE64_CHARS),
       mimeType: z.string().default("image/jpeg"),
       fileSizeBytes: z.number().optional(),
     }))
@@ -847,6 +852,15 @@ const documentsRouter = router({
 
       try {
         const buffer = Buffer.from(input.fileBase64, "base64");
+        if (buffer.length === 0) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "The uploaded file is empty." });
+        }
+        if (buffer.length > MAX_DOCUMENT_UPLOAD_BYTES) {
+          throw new TRPCError({
+            code: "PAYLOAD_TOO_LARGE",
+            message: `Each document image must be ${formatDocumentUploadLimit()} or smaller.`,
+          });
+        }
         const key = `projects/${input.projectId}/documents/${Date.now()}-${input.filename}`;
         await storagePut(key, buffer, input.mimeType ?? "image/jpeg");
 

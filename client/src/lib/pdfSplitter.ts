@@ -6,6 +6,7 @@
  */
 
 import * as pdfjsLib from "pdfjs-dist";
+import { MAX_DOCUMENT_UPLOAD_BYTES } from "@shared/documentUpload";
 
 // Set the worker source
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -19,6 +20,49 @@ export interface PdfPageResult {
   filename: string;
   width: number;
   height: number;
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      blob => blob ? resolve(blob) : reject(new Error("Failed to create page image")),
+      type,
+      quality,
+    );
+  });
+}
+
+async function encodePageWithinUploadLimit(canvas: HTMLCanvasElement): Promise<{ blob: Blob; extension: "png" | "jpg" }> {
+  const png = await canvasToBlob(canvas, "image/png");
+  if (png.size <= MAX_DOCUMENT_UPLOAD_BYTES) return { blob: png, extension: "png" };
+
+  let workingCanvas = canvas;
+  for (let pass = 0; pass < 5; pass++) {
+    for (const quality of [0.92, 0.85, 0.78, 0.7]) {
+      const jpeg = await canvasToBlob(workingCanvas, "image/jpeg", quality);
+      if (jpeg.size <= MAX_DOCUMENT_UPLOAD_BYTES) return { blob: jpeg, extension: "jpg" };
+    }
+
+    const scaled = document.createElement("canvas");
+    scaled.width = Math.max(1, Math.floor(workingCanvas.width * 0.85));
+    scaled.height = Math.max(1, Math.floor(workingCanvas.height * 0.85));
+    const scaledContext = scaled.getContext("2d");
+    if (!scaledContext) throw new Error("Could not optimize an oversized PDF page");
+    scaledContext.fillStyle = "#ffffff";
+    scaledContext.fillRect(0, 0, scaled.width, scaled.height);
+    scaledContext.drawImage(workingCanvas, 0, 0, scaled.width, scaled.height);
+    if (workingCanvas !== canvas) {
+      workingCanvas.width = 0;
+      workingCanvas.height = 0;
+    }
+    workingCanvas = scaled;
+  }
+
+  if (workingCanvas !== canvas) {
+    workingCanvas.width = 0;
+    workingCanvas.height = 0;
+  }
+  throw new Error("This PDF page is too large to upload even after safe image optimization.");
 }
 
 /**
@@ -60,6 +104,8 @@ export async function splitPdfToImages(
     canvas.width = viewport.width;
     canvas.height = viewport.height;
     const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Render the page
     await page.render({
@@ -68,19 +114,15 @@ export async function splitPdfToImages(
       viewport,
     }).promise;
 
-    // Convert canvas to PNG blob
-    const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
-        (b) => (b ? resolve(b) : reject(new Error("Failed to create blob"))),
-        "image/png",
-        0.92
-      );
-    });
+    // Keep lossless PNG where practical. Dense archival scans can produce very
+    // large PNGs, so use a high-quality JPEG (and only then modest downscaling)
+    // to stay inside the explicit 15 MB document-upload limit.
+    const encoded = await encodePageWithinUploadLimit(canvas);
 
     results.push({
       pageNumber: i,
-      blob,
-      filename: `${baseName}_page_${String(i).padStart(3, "0")}.png`,
+      blob: encoded.blob,
+      filename: `${baseName}_page_${String(i).padStart(3, "0")}.${encoded.extension}`,
       width: viewport.width,
       height: viewport.height,
     });

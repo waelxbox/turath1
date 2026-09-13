@@ -9,6 +9,12 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { splitPdfToImages } from "@/lib/pdfSplitter";
+import {
+  MAX_DOCUMENT_UPLOAD_BYTES,
+  formatDocumentUploadLimit,
+  getDocumentUploadConcurrency,
+  isDocumentUploadSizeAllowed,
+} from "@shared/documentUpload";
 
 interface Props {
   projectId: number;
@@ -93,11 +99,18 @@ export default function UploadPage({ projectId, project }: Props) {
     const imageFiles = validFiles.filter(f => f.type.startsWith("image/"));
 
     // Add image files directly
-    const imageEntries: QueuedFile[] = imageFiles.map(f => ({
-      id: crypto.randomUUID(),
-      file: f,
-      status: "queued" as const,
-    }));
+    const imageEntries: QueuedFile[] = imageFiles.map(f => isDocumentUploadSizeAllowed(f.size)
+      ? {
+          id: crypto.randomUUID(),
+          file: f,
+          status: "queued" as const,
+        }
+      : {
+          id: crypto.randomUUID(),
+          file: f,
+          status: "error" as const,
+          error: `${f.name} is ${(f.size / (1024 * 1024)).toFixed(1)} MB. Each document image must be ${formatDocumentUploadLimit()} or smaller.`,
+        });
     if (imageEntries.length > 0) {
       setQueue(prev => [...prev, ...imageEntries]);
     }
@@ -114,7 +127,7 @@ export default function UploadPage({ projectId, project }: Props) {
               setPdfProgress({ current, total, percent });
             });
             for (const page of pages) {
-              const file = new File([page.blob], page.filename, { type: "image/png" });
+              const file = new File([page.blob], page.filename, { type: page.blob.type || "image/png" });
               pdfEntries.push({ id: crypto.randomUUID(), file, status: "queued" as const });
             }
             toast.success(`Split "${pdf.name}" into ${pages.length} page images`);
@@ -257,7 +270,10 @@ export default function UploadPage({ projectId, project }: Props) {
       return "done" as const;
     });
 
-    const results = await runWithConcurrency(tasks, 10);
+    const results = await runWithConcurrency(
+      tasks,
+      getDocumentUploadConcurrency(permittedPending.map(item => item.file.size)),
+    );
 
     results.forEach((result, i) => {
       if (result.status === "rejected") {
@@ -310,6 +326,7 @@ export default function UploadPage({ projectId, project }: Props) {
 
   const queuedCount = queue.filter(q => q.status === "queued").length;
   const doneCount = queue.filter(q => q.status === "done").length;
+  const failedCount = queue.filter(q => q.status === "error").length;
   const processingCount = queue.filter(q => q.status === "uploading" || q.status === "transcribing").length;
 
   return (
@@ -362,7 +379,7 @@ export default function UploadPage({ projectId, project }: Props) {
       >
         <Upload className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
         <p className="font-medium mb-1">Drop images here or click to browse</p>
-        <p className="text-sm text-muted-foreground">JPEG, PNG, TIFF, or PDF — PDFs are automatically split into page images</p>
+        <p className="text-sm text-muted-foreground">JPEG, PNG, or TIFF up to {MAX_DOCUMENT_UPLOAD_BYTES / (1024 * 1024)} MB — PDFs are automatically split and optimized page by page</p>
         <input
           ref={fileInputRef}
           type="file"
@@ -405,7 +422,7 @@ export default function UploadPage({ projectId, project }: Props) {
                   : `${queue.length} file${queue.length !== 1 ? "s" : ""} selected`
               }
             </h3>
-            {showSuccess && (
+            {!isProcessing && queuedCount === 0 && (showSuccess || failedCount > 0) && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -420,7 +437,14 @@ export default function UploadPage({ projectId, project }: Props) {
             {queue.map(item => (
               <div key={item.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
                 <FileImage className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                <span className="flex-1 truncate">{item.file.name}</span>
+                <div className="min-w-0 flex-1">
+                  <span className="block truncate">{item.file.name}</span>
+                  {item.error && (
+                    <p className="mt-0.5 line-clamp-2 text-xs text-red-600 dark:text-red-400" title={item.error}>
+                      {item.error}
+                    </p>
+                  )}
+                </div>
                 <div className="flex items-center gap-1.5">
                   {statusIcon(item.status)}
                   <span className={`text-xs ${item.status === "done" ? "text-green-700 dark:text-green-400" : item.status === "error" ? "text-red-600 dark:text-red-400" : "text-muted-foreground"}`}>

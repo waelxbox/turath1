@@ -835,3 +835,7 @@
 - [x] Run focused billing tests, full regressions, TypeScript, production build, dependency audit, responsive pricing QA, and save a publish-ready checkpoint with explicit live-mode gates
 - [ ] Before accepting real payments: claim/activate the Stripe account, complete merchant identity/KYC, and obtain qualified review of taxes, refunds, billing terms, and account ownership
 - [ ] Create matching live-mode prices, portal configuration, and `https://turath.app/api/stripe/webhook`; replace all test resources together, rerun billing preflight, publish, and complete one controlled live-mode payment/refund smoke test before setting `TURATH_PRICING_ENABLED=true`
+- [ ] Replace the incorrectly provisioned Poland/PLN Stripe sandbox with a U.S.-country Stripe account before claiming or activating payments; verify country `US`, USD defaults, account ownership, test/live separation, and payout eligibility before recreating TURATH billing resources
+
+## Upload Incident — Beethoven 2370
+- [x] Diagnose why `Beethoven_2370_en_page_001.png` through `_004.png` were all marked failed, correlate any created documents/jobs/transcriptions, recover safely if possible, and fix the responsible upload or processing defect without rerunning unrelated documents
