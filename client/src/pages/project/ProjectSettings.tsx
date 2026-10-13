@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import MembersSection from "./MembersSection";
 import type { Project } from "../../../../drizzle/schema";
+import { GEMINI_ARGON_MODEL_ID, GEMINI_ARGON_LABEL, GEMINI_ARGON_NOTICE, GEMINI_ARGON_OUTPUT_BUDGET } from "@shared/experimentalModels";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +42,7 @@ export default function ProjectSettings({ projectId, project }: Props) {
   const [systemPrompt, setSystemPrompt] = useState(project.systemPrompt ?? "");
   const [pass2Prompt, setPass2Prompt] = useState(project.pass2Prompt ?? "");
   const [modelName, setModelName] = useState(project.modelName);
+  const isArgon = modelName === GEMINI_ARGON_MODEL_ID;
   const [pipelineType, setPipelineType] = useState(project.pipelineType);
   const [temperature, setTemperature] = useState(project.temperature);
   const [maxTokens, setMaxTokens] = useState(project.maxTokens);
@@ -342,7 +344,7 @@ export default function ProjectSettings({ projectId, project }: Props) {
         {/* Transcription method — simplified */}
         <section className="border-t border-border pt-8">
           <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-4">Transcription method</h3>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <Label>How the AI reads documents</Label>
               <Select value={pipelineType} onValueChange={(v) => setPipelineType(v as "single_pass" | "two_pass")}>
@@ -357,9 +359,9 @@ export default function ProjectSettings({ projectId, project }: Props) {
               <p className="text-xs text-muted-foreground mt-1.5">Two-step is better for complex handwriting or multi-language documents.</p>
             </div>
             <div>
-              <Label>AI model</Label>
+              <Label htmlFor="project-model">AI model</Label>
               <Select value={modelName} onValueChange={setModelName}>
-                <SelectTrigger className="bg-background mt-1.5">
+                <SelectTrigger id="project-model" className="bg-background mt-1.5 w-full" aria-describedby={isArgon ? "argon-model-notice" : undefined}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -367,6 +369,8 @@ export default function ProjectSettings({ projectId, project }: Props) {
                   <SelectItem value="gemini-3.1-pro-preview">Gemini 3.1 Pro — Most accurate</SelectItem>
                   <SelectItem value="gemini-3-flash-preview">Gemini 3 Flash — Fast and capable</SelectItem>
                   <SelectItem value="gemini-2.5-pro">Gemini 2.5 Pro — Stable</SelectItem>
+                  <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Experimental</div>
+                  <SelectItem value={GEMINI_ARGON_MODEL_ID}>{GEMINI_ARGON_LABEL}</SelectItem>
                   <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Other options</div>
                   <SelectItem value="gemini-2.5-flash">Gemini 2.5 Flash — Fast</SelectItem>
                   <SelectItem value="gemini-2.0-flash">Gemini 2.0 Flash — Budget</SelectItem>
@@ -377,6 +381,11 @@ export default function ProjectSettings({ projectId, project }: Props) {
               </Select>
             </div>
           </div>
+          {isArgon && (
+            <p id="argon-model-notice" className="text-xs leading-relaxed text-muted-foreground mt-3 border border-border rounded-lg p-3" role="note">
+              {GEMINI_ARGON_NOTICE}
+            </p>
+          )}
         </section>
 
         {/* Fields to extract */}
@@ -493,26 +502,28 @@ export default function ProjectSettings({ projectId, project }: Props) {
                   <Slider
                     value={[temperature]}
                     onValueChange={([v]) => setTemperature(v)}
+                    disabled={isArgon}
                     min={0} max={1} step={0.05}
                     className="mt-3"
                   />
                   <div className="flex justify-between text-xs text-muted-foreground mt-1">
                     <span>Precise</span><span>Creative</span>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-2">Lower = more consistent. Higher = more varied readings.</p>
+                  <p className="text-xs text-muted-foreground mt-2">{isArgon ? "Argon ignores creativity settings. Your saved value is kept for other models." : "Lower = more consistent. Higher = more varied readings."}</p>
                 </div>
                 <div>
-                  <Label>Max output length: {maxTokens}</Label>
+                  <Label>{isArgon ? `Argon reasoning/output budget: ${GEMINI_ARGON_OUTPUT_BUDGET.toLocaleString("en-US")}` : `Max output length: ${maxTokens}`}</Label>
                   <Slider
-                    value={[maxTokens]}
+                    value={[isArgon ? GEMINI_ARGON_OUTPUT_BUDGET : maxTokens]}
                     onValueChange={([v]) => setMaxTokens(v)}
+                    disabled={isArgon}
                     min={256} max={32768} step={256}
                     className="mt-3"
                   />
                   <div className="flex justify-between text-xs text-muted-foreground mt-1">
                     <span>Short</span><span>Long</span>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-2">Increase for documents with lots of text.</p>
+                  <p className="text-xs text-muted-foreground mt-2">{isArgon ? "Experimental mode uses medium reasoning and a fixed bounded budget. Your saved output length is unchanged." : "Increase for documents with lots of text."}</p>
                 </div>
               </div>
 

@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { chromium } from "playwright";
+
+const base = process.env.ARGON_QA_BASE ?? "http://127.0.0.1:3000";
+const output = process.env.ARGON_QA_OUTPUT ?? "/tmp/turath-argon-settings-qa";
+await mkdir(output, { recursive: true });
+const browser = await chromium.launch({ ...(existsSync("/usr/bin/chromium") ? { executablePath: "/usr/bin/chromium" } : { channel: "chrome" }), headless: true });
+const evidence = [];
+try {
+  for (const viewport of [{ name: "desktop", width: 1440, height: 1000 }, { name: "mobile", width: 390, height: 844 }]) {
+    const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const project = { id: 700001, userId: 1, name: "Synthetic collection — Argon evaluation", description: "UI-only verification; no archive data", archiveMode: "document_transcription", status: "active", _memberRole: "owner", pipelineType: "two_pass", modelName: "gemini-3.1-pro-preview", systemPrompt: "Collection-specific instructions: preserve original spellings.", pass2Prompt: "Translate all text into English and return the configured fields.", glossary: { Nadir: "Preferred family-name spelling" }, jsonSchema: { transcription: { type: "string" }, amount: { type: "number" } }, temperature: 0.15, maxTokens: 4096, postProcessing: null };
+    const baseline = structuredClone(project);
+    const saves = [];
+    const apiFailures = [];
+    await page.route("**/*", async route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== base) return route.abort();
+      if (!url.pathname.includes("/api/trpc/")) return route.fallback();
+      try {
+        const paths = decodeURIComponent(url.pathname.split("/api/trpc/")[1]).split(",");
+        const raw = route.request().postData() ?? url.searchParams.get("input");
+        const inputs = raw ? JSON.parse(raw) : {};
+        const body = [];
+        for (const [index, endpoint] of paths.entries()) {
+          const input = inputs[index]?.json ?? inputs.json ?? {};
+          let data;
+          if (endpoint === "auth.me") data = { id: 1, name: "Synthetic reviewer", email: "adamamin2027@gmail.com", role: "admin" };
+          else if (endpoint === "projects.get") data = project;
+          else if (endpoint === "projects.stats") data = { total: 0, reviewed: 0, needsReview: 0, flagged: 0, processing: 0, pending: 0, errors: 0 };
+          else if (endpoint === "members.list") data = { members: [], invites: [], myRole: "owner" };
+          else if (endpoint === "projects.update") {
+            saves.push(input);
+            Object.assign(project, input);
+            data = project;
+          } else throw new Error(`Unexpected endpoint: ${endpoint}`);
+          body.push({ result: { data: { json: data } } });
+        }
+        await route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
+      } catch (error) {
+        apiFailures.push(error.message);
+        await route.abort();
+      }
+    });
+    await page.goto(`${base}/projects/700001/settings`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();
+    const selector = page.getByRole("combobox", { name: "AI model", exact: true });
+    await selector.waitFor();
+    assert.match(await selector.innerText(), /Gemini 3.1 Pro/);
+    assert.equal(saves.length, 0, "Loading settings must not change the model.");
+    await selector.click();
+    await page.getByRole("option", { name: "Gemini 4 Argon — Experimental", exact: true }).click();
+    await page.getByRole("note").waitFor();
+    assert.match(await page.getByRole("note").innerText(), /not yet benchmarked/);
+    assert.equal(saves.length, 0, "Selecting a model must wait for Save settings.");
+    await page.getByRole("button", { name: "Advanced settings", exact: true }).click();
+    await page.getByText("Argon reasoning/output budget: 32,768", { exact: true }).waitFor();
+    const sliders = page.getByRole("slider");
+    assert.equal(await sliders.count(), 2);
+    for (const slider of await sliders.all()) assert.ok(await slider.evaluate(element => element.closest('[data-slot="slider"]').hasAttribute("data-disabled")));
+    await selector.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${output}/${viewport.name}.png`, fullPage: true });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${viewport.name} layout overflow`);
+    await page.getByRole("button", { name: "Save settings", exact: true }).click();
+    await page.getByText("Settings saved", { exact: true }).waitFor();
+    assert.equal(saves.length, 1);
+    assert.equal(saves[0].modelName, "gemini-4-argon");
+    for (const field of ["systemPrompt", "pass2Prompt", "glossary", "jsonSchema", "pipelineType", "temperature", "maxTokens"]) assert.deepEqual(saves[0][field], baseline[field], `${field} changed during model selection`);
+    await selector.scrollIntoViewIfNeeded();
+    await selector.click();
+    await page.getByRole("option", { name: "Gemini 3.1 Pro — Most accurate", exact: true }).click();
+    assert.equal(await page.getByRole("note").count(), 0);
+    for (const slider of await sliders.all()) assert.ok(await slider.evaluate(element => !element.closest('[data-slot="slider"]').hasAttribute("data-disabled")));
+    assert.equal(saves.length, 1, "Switching back remains unsaved until Save settings.");
+    assert.deepEqual(errors, []);
+    assert.deepEqual(apiFailures, []);
+    evidence.push({ viewport: viewport.name, defaultPreserved: true, selectorWorks: true, experimentalNotice: true, inactiveControlsExplained: true, savePayloadPreservesCollection: true, switchingBackWorks: true, noHorizontalOverflow: true, browserErrors: errors });
+    await context.close();
+  }
+  await writeFile(`${output}/results.json`, JSON.stringify({ passed: true, scope: "Real dev preview UI with synthetic intercepted API responses; no authentication, database, or storage changes.", evidence }, null, 2) + "\n");
+  console.log(`PASS: Argon settings desktop/mobile, save preservation, and switch-back. Evidence: ${output}`);
+} finally {
+  await browser.close();
+}

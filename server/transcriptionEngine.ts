@@ -10,6 +10,7 @@ import { invokeLLM } from "./_core/llm";
 import { invokeGemini, isGeminiModel } from "./geminiClient";
 import type { Project } from "../drizzle/schema";
 import { ENV } from "./_core/env";
+import { GEMINI_ARGON_MODEL_ID } from "../shared/experimentalModels";
 
 /**
  * Route LLM call: use direct Gemini API when GOOGLE_AI_API_KEY is set and model is Gemini,
@@ -19,7 +20,7 @@ async function callLLM(
   params: Parameters<typeof invokeLLM>[0],
   modelName: string
 ): Promise<ReturnType<typeof invokeLLM>> {
-  if (ENV.googleAiApiKey && isGeminiModel(modelName)) {
+  if (modelName === GEMINI_ARGON_MODEL_ID || (ENV.googleAiApiKey && isGeminiModel(modelName))) {
     return invokeGemini({ ...params, model: modelName });
   }
   return invokeLLM(params);
@@ -218,8 +219,10 @@ function buildJsonSchema(projectSchema: Record<string, SchemaField>) {
  * to the user-authored instructions. This keeps the three fields separate in the UI
  * but assembles them at transcription time for optimal LLM performance.
  */
-function buildRuntimePrompt(project: Project): string {
-  let prompt = project.systemPrompt ?? "You are an expert document transcriber. Output valid JSON only.";
+function buildRuntimePrompt(project: Project, appendJsonDirective = true): string {
+  let prompt = project.systemPrompt ?? (appendJsonDirective
+    ? "You are an expert document transcriber. Output valid JSON only."
+    : "You are an expert document transcriber. Return verbatim text only.");
 
   // Append glossary if available and not already embedded in the prompt
   const glossary = project.glossary as Record<string, string> | null;
@@ -235,7 +238,7 @@ function buildRuntimePrompt(project: Project): string {
 
   // Append schema field descriptions if not already embedded
   const schema = project.jsonSchema as Record<string, SchemaField> | null;
-  if (schema && Object.keys(schema).length > 0) {
+  if (appendJsonDirective && schema && Object.keys(schema).length > 0) {
     const alreadyHasSchema = prompt.toLowerCase().includes("output only valid json");
     if (!alreadyHasSchema) {
       prompt += "\nOutput ONLY valid JSON. No markdown fences, no prose.";
@@ -315,7 +318,10 @@ async function runTwoPass(
   options?: { sharedMetadata?: Record<string, unknown>; perPageFields?: string[] }
 ): Promise<{ result: Record<string, unknown>; originalText: string }> {
   // Pass 1 gets glossary appended for accurate transcription of specialized terms
-  const pass1Prompt = buildRuntimePrompt(project);
+  // Argon's first pass is text, not structured extraction. Preserve the stored
+  // collection instructions and glossary, but omit our automatic JSON directive.
+  // Existing models retain their exact runtime prompt behavior.
+  const pass1Prompt = buildRuntimePrompt(project, project.modelName !== GEMINI_ARGON_MODEL_ID);
 
   const pass2Prompt = project.pass2Prompt ?? `You are an expert archival historian and translator.
 Translate the provided transcription into English and extract structured metadata.

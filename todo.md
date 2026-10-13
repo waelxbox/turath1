@@ -839,3 +839,11 @@
 
 ## Upload Incident — Beethoven 2370
 - [x] Diagnose why `Beethoven_2370_en_page_001.png` through `_004.png` were all marked failed, correlate any created documents/jobs/transcriptions, recover safely if possible, and fix the responsible upload or processing defect without rerunning unrelated documents
+
+## Gemini 4 Argon — Experimental option (October 13, 2026)
+- [x] Add `Gemini 4 Argon — Experimental` to the project model selector and direct Gemini registry without changing existing defaults or collection prompts/glossaries
+- [x] Configure Argon-only bounded reasoning behavior and expose honest latency/experimental guidance; preserve all other models' request behavior
+- [x] Verify image transcription and schema output through the actual TURATH client/engine using synthetic non-private material, recording latency, usage, failures, and limitations
+- [x] Add regression coverage for model selection, prompt/glossary preservation, single/two-pass behavior, and unchanged defaults; full tests 269/269, TypeScript/build/preview QA passed; audit findings documented in `docs/gemini-4-argon.md` (no publish)
+- [ ] Before the next production release, review and remediate existing October 13 dependency advisories (1 critical/10 high/6 moderate/4 low), including `proxy-addr`, `axios`, `brace-expansion`, `sharp`, `dompurify`, and `katex`; dependency files were unchanged by the Argon task
+- [ ] Benchmark Argon vs Gemini 3.1 Pro on the same public Muharaf pages with identical images, prompts, glossary, and pass count; synthetic compatibility tests are not historical-handwriting accuracy evidence
