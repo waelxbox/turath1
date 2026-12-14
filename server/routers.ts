@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { adminRouter } from "./admin/router";
 import { COOKIE_NAME } from "@shared/const";
+import { DEFAULT_DOCUMENT_MODEL } from "../shared/geminiModels";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
@@ -233,6 +234,7 @@ const projectsRouter = router({
         userId: ctx.user.id,
         name: input.name,
         description: input.description ?? null,
+        modelName: DEFAULT_DOCUMENT_MODEL,
         status: "onboarding",
       });
       const projects = await getProjectsByUserId(ctx.user.id);

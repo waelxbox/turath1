@@ -1,5 +1,8 @@
 import { GEMINI_ARGON_MODEL_ID, GEMINI_ARGON_OUTPUT_BUDGET } from "./experimentalModels";
 
+/** Application default for newly created document projects; never overwrite saved models. */
+export const DEFAULT_DOCUMENT_MODEL = "gemini-3.1-pro-preview";
+
 /** Verified by Google's models.list with generateContent on 2026-12-14.
  * Opt-in additions only; never use these values as project/onboarding defaults.
  */

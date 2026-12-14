@@ -854,3 +854,9 @@
 - [x] Apply documented Gemini 4 reasoning/output limits, fail-closed direct routing and incomplete-output rejection; retain legacy model behavior and audit GPT proxy routing without changing it
 - [x] Complete validation: 365/365 tests across 35 files, TypeScript/build/diff checks, 14 new-model plus 2 retained-Argon synthetic desktop/mobile preview cases, and exactly one passing tiny Arabic image/schema call per newly added model; checkpoint only, never publish
 - [x] Complete research-only Falcon Arabic/H1/H1R/Falcon 3/vision/OCR scope including Arabic OCR handwriting evidence, access/licence blockers, transparent page-cost scenarios, estimated effort and recommendations; no provider setup or implementation
+
+## New document defaults and Argon selector retirement — December 14, 2026
+- [x] Reverify exact `gemini-3.1-pro-preview` using free Google models.list with generateContent
+- [x] Set application-only new document creation and onboarding defaults to Gemini 3.1 Pro, preserving schema default, explicit saved models, demos and internal inference defaults
+- [x] Remove Argon from selectable settings options while showing/preserving saved Argon and retaining backend routing
+- [x] Complete full suite (419/419 tests, 36 files), TypeScript, build and 26 synthetic desktop/mobile browser cases; isolate existing writable membership tests in PGlite, document schema-default follow-up, and prepare checkpoint-only handoff with GitHub main verification

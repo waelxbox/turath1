@@ -26,8 +26,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("Gemini 4 Argon experimental request contract", () => {
-  it("registers an opt-in model and leaves existing model IDs available", () => {
+describe("Gemini 4 Argon legacy saved-project request contract", () => {
+  it("retains backend support for saved projects and leaves existing model IDs available", () => {
     expect(GEMINI_MODELS.has(GEMINI_ARGON_MODEL_ID)).toBe(true);
     expect(GEMINI_MODELS.has("gemini-3.1-pro-preview")).toBe(true);
     expect(GEMINI_MODELS.has("gemini-2.5-flash")).toBe(true);
@@ -138,16 +138,17 @@ describe("Argon respects the existing collection and pipeline configuration", ()
     expect(payload(0)).not.toHaveProperty("reasoning_effort");
   });
 
-  it("retains existing project/schema/onboarding defaults and makes selection explicitly opt-in", () => {
+  it("retains the schema default and displays saved Argon without offering it as an option", () => {
     const schema = readFileSync(new URL("../drizzle/schema.ts", import.meta.url), "utf8");
     const onboarding = readFileSync(new URL("./onboardingAgent.ts", import.meta.url), "utf8");
     const settings = readFileSync(new URL("../client/src/pages/project/ProjectSettings.tsx", import.meta.url), "utf8");
     expect(schema).toContain('.default("gemini-2.5-flash")');
     expect(schema).not.toContain(GEMINI_ARGON_MODEL_ID);
     expect(onboarding).not.toContain(GEMINI_ARGON_MODEL_ID);
-    expect(settings).toContain("useState(project.modelName)");
-    expect(settings).toContain("<SelectItem value={GEMINI_ARGON_MODEL_ID}>{GEMINI_ARGON_LABEL}</SelectItem>");
-    expect(GEMINI_ARGON_LABEL).toBe("Gemini 4 Argon — Experimental");
+    expect(settings).toContain("useState(project.modelName ?? DEFAULT_DOCUMENT_MODEL)");
+    expect(settings).not.toContain("<SelectItem value={GEMINI_ARGON_MODEL_ID}");
+    expect(settings).toContain("<SelectValue>{isArgon ? GEMINI_ARGON_LABEL : undefined}</SelectValue>");
+    expect(GEMINI_ARGON_LABEL).toBe("Gemini 4 Argon — retired");
     expect(settings).toContain("disabled={isGemini4}");
   });
 });

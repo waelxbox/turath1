@@ -8,6 +8,7 @@
 
 import { invokeLLM } from "./_core/llm";
 import type { GeneratedConfig } from "./onboardingAgent";
+import { DEFAULT_DOCUMENT_MODEL } from "../shared/geminiModels";
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -306,21 +307,11 @@ Output ONLY valid JSON. No markdown fences.`;
   try {
     promptConfig = parseLLMJson(promptRaw);
   } catch {
-    promptConfig = { pipelineType: "two_pass", modelName: "gemini-3.1-pro-preview", systemPrompt: "", pass2Prompt: null, reasoning: "Parse error, using defaults." };
+    promptConfig = { pipelineType: "two_pass", modelName: DEFAULT_DOCUMENT_MODEL, systemPrompt: "", pass2Prompt: null, reasoning: "Parse error, using defaults." };
   }
 
-  // Post-process: fix model name — Arabic/RTL handwriting should always use gemini-3.1-pro-preview
-  if (promptConfig.modelName && !promptConfig.modelName.includes("gemini-3.1-pro") && !promptConfig.modelName.includes("gemini-2.5-flash")) {
-    // If the model is not one of our supported ones, default based on conversation content
-    const hasArabic = conversationSummary.toLowerCase().includes("arabic") || conversationSummary.toLowerCase().includes("عربي");
-    promptConfig.modelName = "gemini-3.1-pro-preview";
-  }
-  // Also fix: if conversation mentions Arabic handwriting but model is flash, upgrade
-  const mentionsArabicHandwriting = conversationSummary.toLowerCase().includes("arabic") && 
-    (conversationSummary.toLowerCase().includes("handwrit") || conversationSummary.toLowerCase().includes("naskh") || conversationSummary.toLowerCase().includes("manuscript"));
-  if (mentionsArabicHandwriting && promptConfig.modelName.includes("flash")) {
-    promptConfig.modelName = "gemini-3.1-pro-preview";
-  }
+  // New-project configuration only; do not alter the internal generation model or saved-project refinement.
+  promptConfig.modelName = DEFAULT_DOCUMENT_MODEL;
 
   // Post-process: ensure Pass 1 prompt does NOT contain JSON output instructions
   if (promptConfig.systemPrompt) {
@@ -560,7 +551,7 @@ Output ONLY a flat JSON object. No wrapper key, no markdown fences.`;
   // --- Assemble final config ---
   const config: GeneratedConfig = {
     pipelineType: (promptConfig.pipelineType as "single_pass" | "two_pass") || "two_pass",
-    modelName: promptConfig.modelName || "gemini-3.1-pro-preview",
+    modelName: promptConfig.modelName || DEFAULT_DOCUMENT_MODEL,
     systemPrompt: promptConfig.systemPrompt || "",
     pass2Prompt: promptConfig.pass2Prompt || undefined,
     jsonSchema: jsonSchema && Object.keys(jsonSchema).length > 0 ? jsonSchema : {

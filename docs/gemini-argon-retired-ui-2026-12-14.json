@@ -1,0 +1,28 @@
+{
+  "passed": true,
+  "scope": "Real dev preview UI with synthetic intercepted API responses; no authentication, database, or storage changes.",
+  "evidence": [
+    {
+      "viewport": "desktop",
+      "retiredLabelShown": true,
+      "argonNotSelectable": true,
+      "savedArgonPreservedAcrossRenameAndReload": true,
+      "currentModelsSelectable": true,
+      "inactiveControlsExplained": true,
+      "savePayloadPreservesCollection": true,
+      "noHorizontalOverflow": true,
+      "browserErrors": []
+    },
+    {
+      "viewport": "mobile",
+      "retiredLabelShown": true,
+      "argonNotSelectable": true,
+      "savedArgonPreservedAcrossRenameAndReload": true,
+      "currentModelsSelectable": true,
+      "inactiveControlsExplained": true,
+      "savePayloadPreservesCollection": true,
+      "noHorizontalOverflow": true,
+      "browserErrors": []
+    }
+  ]
+}

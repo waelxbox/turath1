@@ -1,0 +1,106 @@
+{
+  "passed": true,
+  "scope": "Intercepted synthetic project/API responses only; no archive, authentication, provider or database mutations.",
+  "evidence": [
+    {
+      "viewport": "desktop",
+      "scenario": "new-project-manual-skip",
+      "expectedModel": "gemini-3.1-pro-preview",
+      "modelPreserved": true,
+      "argonAbsent": true,
+      "flash38StillSelectable": true,
+      "noAutomaticSave": true,
+      "noErrorsOrOverflow": true
+    },
+    {
+      "viewport": "desktop",
+      "scenario": "legacy-manual-skip",
+      "expectedModel": "gemini-2.5-flash",
+      "modelPreserved": true,
+      "argonAbsent": true,
+      "flash38StillSelectable": true,
+      "noAutomaticSave": true,
+      "noErrorsOrOverflow": true
+    },
+    {
+      "viewport": "desktop",
+      "scenario": "missing-model-manual-skip",
+      "expectedModel": "gemini-3.1-pro-preview",
+      "modelPreserved": true,
+      "argonAbsent": true,
+      "flash38StillSelectable": true,
+      "noAutomaticSave": true,
+      "noErrorsOrOverflow": true
+    },
+    {
+      "viewport": "desktop",
+      "scenario": "missing-model-settings-fallback",
+      "expectedModel": "gemini-3.1-pro-preview",
+      "modelPreserved": true,
+      "argonAbsent": true,
+      "flash38StillSelectable": true,
+      "noAutomaticSave": true,
+      "noErrorsOrOverflow": true
+    },
+    {
+      "viewport": "desktop",
+      "scenario": "existing-38-preserved",
+      "expectedModel": "gemini-3.8-flash",
+      "modelPreserved": true,
+      "argonAbsent": true,
+      "flash38StillSelectable": true,
+      "noAutomaticSave": true,
+      "noErrorsOrOverflow": true
+    },
+    {
+      "viewport": "mobile",
+      "scenario": "new-project-manual-skip",
+      "expectedModel": "gemini-3.1-pro-preview",
+      "modelPreserved": true,
+      "argonAbsent": true,
+      "flash38StillSelectable": true,
+      "noAutomaticSave": true,
+      "noErrorsOrOverflow": true
+    },
+    {
+      "viewport": "mobile",
+      "scenario": "legacy-manual-skip",
+      "expectedModel": "gemini-2.5-flash",
+      "modelPreserved": true,
+      "argonAbsent": true,
+      "flash38StillSelectable": true,
+      "noAutomaticSave": true,
+      "noErrorsOrOverflow": true
+    },
+    {
+      "viewport": "mobile",
+      "scenario": "missing-model-manual-skip",
+      "expectedModel": "gemini-3.1-pro-preview",
+      "modelPreserved": true,
+      "argonAbsent": true,
+      "flash38StillSelectable": true,
+      "noAutomaticSave": true,
+      "noErrorsOrOverflow": true
+    },
+    {
+      "viewport": "mobile",
+      "scenario": "missing-model-settings-fallback",
+      "expectedModel": "gemini-3.1-pro-preview",
+      "modelPreserved": true,
+      "argonAbsent": true,
+      "flash38StillSelectable": true,
+      "noAutomaticSave": true,
+      "noErrorsOrOverflow": true
+    },
+    {
+      "viewport": "mobile",
+      "scenario": "existing-38-preserved",
+      "expectedModel": "gemini-3.8-flash",
+      "modelPreserved": true,
+      "argonAbsent": true,
+      "flash38StillSelectable": true,
+      "noAutomaticSave": true,
+      "noErrorsOrOverflow": true
+    }
+  ]
+}

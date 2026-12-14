@@ -25,6 +25,7 @@ import {
   mergeSuggestions,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
+import { DEFAULT_DOCUMENT_MODEL } from "../shared/geminiModels";
 
 // ─── Database Connection ──────────────────────────────────────────────────────
 
@@ -197,7 +198,8 @@ export async function getProjectRole(projectId: number, userId: number): Promise
 export async function createProject(data: InsertProject) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  const result = await db.insert(projects).values(data).returning();
+  // Only an insert-time fallback: explicit models (including demo/legacy models) are preserved.
+  const result = await db.insert(projects).values({ ...data, modelName: data.modelName ?? DEFAULT_DOCUMENT_MODEL }).returning();
   return result[0];
 }
 

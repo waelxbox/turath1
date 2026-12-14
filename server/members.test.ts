@@ -1,9 +1,18 @@
-import { describe, expect, it, beforeAll, afterAll } from "vitest";
+import { describe, expect, it, beforeAll, afterAll, vi } from "vitest";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
 import { appRouter } from "./routers";
 import type { TrpcContext } from "./_core/context";
 import { getDb } from "./db";
 import { projects, users, projectMembers, projectInvites } from "../drizzle/schema";
 import { eq } from "drizzle-orm";
+
+// Never allow this writable regression suite to connect to Supabase, even if
+// production credentials are inherited by the test process.
+const fixture = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("postgres", () => ({ default: vi.fn(() => ({})) }));
+vi.mock("drizzle-orm/postgres-js", () => ({ drizzle: vi.fn(() => fixture.db) }));
+let database: PGlite;
 
 type AuthenticatedUser = NonNullable<TrpcContext["user"]>;
 
@@ -55,6 +64,46 @@ let testProjectId: number;
 
 describe("members router", () => {
   beforeAll(async () => {
+    database = new PGlite();
+    fixture.db = drizzle(database);
+    vi.stubEnv("SUPABASE_DATABASE_URL", "postgres://synthetic.invalid/local-members-fixture");
+    // Disposable fixture tables only; no schema file or migration is changed.
+    await database.exec(`
+      create type role as enum ('user', 'admin');
+      create type plan as enum ('free', 'pro', 'team', 'enterprise');
+      create type project_status as enum ('onboarding', 'validating', 'active', 'archived');
+      create type pipeline_type as enum ('single_pass', 'two_pass');
+      create type member_role as enum ('owner', 'editor', 'viewer');
+      create type invite_status as enum ('pending', 'accepted', 'expired');
+      create table users (
+        id serial primary key, "openId" varchar(64) not null unique, name text, email varchar(320),
+        "loginMethod" varchar(64), role role not null default 'user', "stripeCustomerId" varchar(255),
+        plan plan not null default 'free', "documentQuotaUsed" int not null default 0,
+        "createdAt" timestamp not null default now(), "updatedAt" timestamp not null default now(),
+        "lastSignedIn" timestamp not null default now()
+      );
+      create table projects (
+        id serial primary key, "userId" int not null references users(id) on delete cascade,
+        name varchar(255) not null, description text, status project_status not null default 'onboarding',
+        "modelProvider" varchar(64) not null default 'gemini', "modelName" varchar(128) not null default 'gemini-2.5-flash',
+        "pipelineType" pipeline_type not null default 'single_pass', temperature real not null default 0.1,
+        "maxTokens" int not null default 4096, "systemPrompt" text, "pass2Prompt" text,
+        "jsonSchema" jsonb, glossary jsonb, "postProcessing" jsonb, "outputFormats" jsonb, "onboardingReasoning" text,
+        "createdAt" timestamp not null default now(), "updatedAt" timestamp not null default now()
+      );
+      create table project_members (
+        id serial primary key, "projectId" int not null references projects(id) on delete cascade,
+        "userId" int not null references users(id) on delete cascade,
+        role member_role not null default 'viewer', "addedAt" timestamp not null default now()
+      );
+      create table project_invites (
+        id serial primary key, "projectId" int not null references projects(id) on delete cascade,
+        "invitedByUserId" int not null references users(id) on delete cascade, email varchar(320) not null,
+        role member_role not null default 'editor', token varchar(64) not null unique,
+        status invite_status not null default 'pending', "createdAt" timestamp not null default now(),
+        "expiresAt" timestamp not null
+      );
+    `);
     const db = await getDb();
     if (!db) throw new Error("DB not available");
 
@@ -72,7 +121,7 @@ describe("members router", () => {
       status: "active",
     }).returning();
     testProjectId = proj.id;
-  });
+  }, 30_000);
 
   afterAll(async () => {
     const db = await getDb();
@@ -86,6 +135,8 @@ describe("members router", () => {
     await db.delete(users).where(eq(users.id, ownerUser.id));
     await db.delete(users).where(eq(users.id, editorUser.id));
     await db.delete(users).where(eq(users.id, viewerUser.id));
+    await database?.close();
+    vi.unstubAllEnvs();
   });
 
   it("owner can list members (initially empty)", async () => {

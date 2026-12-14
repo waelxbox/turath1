@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
+import { DEFAULT_DOCUMENT_MODEL } from "@shared/geminiModels";
 import { toast } from "sonner";
 import {
   ArrowLeft, Send, Upload, Loader2, Image as ImageIcon,
@@ -188,8 +189,9 @@ export default function Onboarding() {
   };
 
   const handleSkip = async () => {
+    if (!project || updateProject.isPending) return;
     try {
-      await updateProject.mutateAsync({ id: projectId, status: "active" });
+      await updateProject.mutateAsync({ id: projectId, status: "active", modelName: project.modelName ?? DEFAULT_DOCUMENT_MODEL });
       toast.success("Project activated — configure manually in settings");
       navigate(`/projects/${projectId}/settings`);
     } catch {
@@ -222,7 +224,7 @@ export default function Onboarding() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={handleSkip} className="text-muted-foreground">
+          <Button variant="ghost" size="sm" onClick={handleSkip} disabled={!project || updateProject.isPending} className="text-muted-foreground">
             Skip — configure manually
           </Button>
         </div>

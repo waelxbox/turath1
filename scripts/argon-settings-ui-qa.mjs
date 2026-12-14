@@ -15,7 +15,7 @@ try {
     page.setDefaultTimeout(30_000);
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
-    const project = { id: 700001, userId: 1, name: "Synthetic collection — Argon evaluation", description: "UI-only verification; no archive data", archiveMode: "document_transcription", status: "active", _memberRole: "owner", pipelineType: "two_pass", modelName: "gemini-3.1-pro-preview", systemPrompt: "Collection-specific instructions: preserve original spellings.", pass2Prompt: "Translate all text into English and return the configured fields.", glossary: { Nadir: "Preferred family-name spelling" }, jsonSchema: { transcription: { type: "string" }, amount: { type: "number" } }, temperature: 0.15, maxTokens: 4096, postProcessing: null };
+    const project = { id: 700001, userId: 1, name: "Synthetic collection — saved retired Argon", description: "UI-only verification; no archive data", archiveMode: "document_transcription", status: "active", _memberRole: "owner", pipelineType: "two_pass", modelName: "gemini-4-argon", systemPrompt: "Collection-specific instructions: preserve original spellings.", pass2Prompt: "Translate all text into English and return the configured fields.", glossary: { Nadir: "Preferred family-name spelling" }, jsonSchema: { transcription: { type: "string" }, amount: { type: "number" } }, temperature: 0.15, maxTokens: 4096, postProcessing: null };
     const baseline = structuredClone(project);
     const saves = [];
     const apiFailures = [];
@@ -52,13 +52,15 @@ try {
     await page.getByRole("heading", { name: "Settings", exact: true }).waitFor();
     const selector = page.getByRole("combobox", { name: "AI model", exact: true });
     await selector.waitFor();
-    assert.match(await selector.innerText(), /Gemini 3.1 Pro/);
+    assert.equal(await selector.innerText(), "Gemini 4 Argon — retired");
     assert.equal(saves.length, 0, "Loading settings must not change the model.");
     await selector.click();
-    await page.getByRole("option", { name: "Gemini 4 Argon — Experimental", exact: true }).click();
+    assert.equal(await page.getByRole("option", { name: /Argon/ }).count(), 0);
+    await page.getByRole("option", { name: "Gemini 3.8 Flash", exact: true }).waitFor();
+    await page.keyboard.press("Escape");
     await page.getByRole("note").waitFor();
-    assert.match(await page.getByRole("note").innerText(), /not yet benchmarked/);
-    assert.equal(saves.length, 0, "Selecting a model must wait for Save settings.");
+    assert.match(await page.getByRole("note").innerText(), /saved Argon model is preserved/);
+    assert.equal(saves.length, 0, "Opening the model menu must not modify a saved project.");
     await page.getByRole("button", { name: "Advanced settings", exact: true }).click();
     await page.getByText("Argon reasoning/output budget: 32,768", { exact: true }).waitFor();
     const sliders = page.getByRole("slider");
@@ -67,24 +69,36 @@ try {
     await selector.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${output}/${viewport.name}.png`, fullPage: true });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${viewport.name} layout overflow`);
-    await page.getByRole("button", { name: "Save settings", exact: true }).click();
-    await page.getByText("Settings saved", { exact: true }).waitFor();
+    await page.getByRole("textbox").first().fill("Renamed synthetic archive");
+    await Promise.all([
+      page.waitForResponse(response => response.url().includes("projects.update") && response.status() === 200),
+      page.getByRole("button", { name: "Save settings", exact: true }).click(),
+    ]);
+    await page.getByText("Settings saved", { exact: true }).last().waitFor();
     assert.equal(saves.length, 1);
     assert.equal(saves[0].modelName, "gemini-4-argon");
+    assert.equal(saves[0].name, "Renamed synthetic archive");
     for (const field of ["systemPrompt", "pass2Prompt", "glossary", "jsonSchema", "pipelineType", "temperature", "maxTokens"]) assert.deepEqual(saves[0][field], baseline[field], `${field} changed during model selection`);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await selector.waitFor();
+    assert.equal(await selector.innerText(), "Gemini 4 Argon — retired");
+    await page.getByRole("button", { name: "Advanced settings", exact: true }).click();
     await selector.scrollIntoViewIfNeeded();
     await selector.click();
     await page.getByRole("option", { name: "Gemini 3.1 Pro — Most accurate", exact: true }).click();
     assert.equal(await page.getByRole("note").count(), 0);
     for (const slider of await sliders.all()) assert.ok(await slider.evaluate(element => !element.closest('[data-slot="slider"]').hasAttribute("data-disabled")));
-    assert.equal(saves.length, 1, "Switching back remains unsaved until Save settings.");
+    assert.equal(saves.length, 1, "Explicitly selecting a current model remains unsaved until Save settings.");
+    await selector.click();
+    assert.equal(await page.getByRole("option", { name: /Argon/ }).count(), 0);
+    await page.keyboard.press("Escape");
     assert.deepEqual(errors, []);
     assert.deepEqual(apiFailures, []);
-    evidence.push({ viewport: viewport.name, defaultPreserved: true, selectorWorks: true, experimentalNotice: true, inactiveControlsExplained: true, savePayloadPreservesCollection: true, switchingBackWorks: true, noHorizontalOverflow: true, browserErrors: errors });
+    evidence.push({ viewport: viewport.name, retiredLabelShown: true, argonNotSelectable: true, savedArgonPreservedAcrossRenameAndReload: true, currentModelsSelectable: true, inactiveControlsExplained: true, savePayloadPreservesCollection: true, noHorizontalOverflow: true, browserErrors: errors });
     await context.close();
   }
   await writeFile(`${output}/results.json`, JSON.stringify({ passed: true, scope: "Real dev preview UI with synthetic intercepted API responses; no authentication, database, or storage changes.", evidence }, null, 2) + "\n");
-  console.log(`PASS: Argon settings desktop/mobile, save preservation, and switch-back. Evidence: ${output}`);
+  console.log(`PASS: Retired Argon desktop/mobile label, no selectable Argon, saved-model preservation and explicit replacement. Evidence: ${output}`);
 } finally {
   await browser.close();
 }

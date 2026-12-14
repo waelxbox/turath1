@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import MembersSection from "./MembersSection";
 import type { Project } from "../../../../drizzle/schema";
 import { GEMINI_ARGON_MODEL_ID, GEMINI_ARGON_LABEL, GEMINI_ARGON_NOTICE } from "@shared/experimentalModels";
-import { NEW_GEMINI_MODELS, getGemini4Policy, getNewGeminiNotice } from "@shared/geminiModels";
+import { DEFAULT_DOCUMENT_MODEL, NEW_GEMINI_MODELS, getGemini4Policy, getNewGeminiNotice } from "@shared/geminiModels";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,7 +42,7 @@ export default function ProjectSettings({ projectId, project }: Props) {
   const [description, setDescription] = useState(project.description ?? "");
   const [systemPrompt, setSystemPrompt] = useState(project.systemPrompt ?? "");
   const [pass2Prompt, setPass2Prompt] = useState(project.pass2Prompt ?? "");
-  const [modelName, setModelName] = useState(project.modelName);
+  const [modelName, setModelName] = useState(project.modelName ?? DEFAULT_DOCUMENT_MODEL);
   const isArgon = modelName === GEMINI_ARGON_MODEL_ID;
   const gemini4Policy = getGemini4Policy(modelName);
   const isGemini4 = Boolean(gemini4Policy);
@@ -367,7 +367,7 @@ export default function ProjectSettings({ projectId, project }: Props) {
               <Label htmlFor="project-model">AI model</Label>
               <Select value={modelName} onValueChange={setModelName}>
                 <SelectTrigger id="project-model" className="bg-background mt-1.5 w-full" aria-describedby={isArgon ? "argon-model-notice" : newModelNotice ? "new-gemini-model-notice" : undefined}>
-                  <SelectValue />
+                  <SelectValue>{isArgon ? GEMINI_ARGON_LABEL : undefined}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">New Gemini models</div>
@@ -378,8 +378,6 @@ export default function ProjectSettings({ projectId, project }: Props) {
                   <SelectItem value="gemini-3.1-pro-preview">Gemini 3.1 Pro — Most accurate</SelectItem>
                   <SelectItem value="gemini-3-flash-preview">Gemini 3 Flash — Fast and capable</SelectItem>
                   <SelectItem value="gemini-2.5-pro">Gemini 2.5 Pro — Stable</SelectItem>
-                  <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Experimental</div>
-                  <SelectItem value={GEMINI_ARGON_MODEL_ID}>{GEMINI_ARGON_LABEL}</SelectItem>
                   <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Other options</div>
                   <SelectItem value="gemini-2.5-flash">Gemini 2.5 Flash — Fast</SelectItem>
                   <SelectItem value="gemini-2.0-flash">Gemini 2.0 Flash — Budget</SelectItem>

@@ -36,6 +36,12 @@ describe("Argon project settings authorization and preservation", () => {
     const { id, ...expected } = { ...collection, modelName: GEMINI_ARGON_MODEL_ID };
     expect(mocks.update).toHaveBeenCalledWith(id, 1, expected);
   });
+  it("keeps a saved Argon model when only the project name is changed", async () => {
+    const result = await appRouter.createCaller(context()).projects.update({ id: collection.id, name: "Renamed synthetic archive" });
+    expect(mocks.update).toHaveBeenCalledWith(collection.id, 1, { name: "Renamed synthetic archive" });
+    expect(mocks.update.mock.calls[0][2]).not.toHaveProperty("modelName");
+    expect(result.modelName).toBe(GEMINI_ARGON_MODEL_ID);
+  });
   it("does not let a viewer change the transcription model", async () => {
     mocks.role.mockResolvedValueOnce("viewer");
     await expect(appRouter.createCaller(context()).projects.update({ id: collection.id, modelName: GEMINI_ARGON_MODEL_ID })).rejects.toMatchObject({ code: "FORBIDDEN" });

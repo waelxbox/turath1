@@ -39,11 +39,12 @@ describe("Verified Gemini model registry", () => {
     expect(settings).toContain('<SelectItem key={model.id} value={model.id}>{model.label}</SelectItem>');
     expect(new Set(NEW_GEMINI_MODELS.map(model => model.label)).size).toBe(7);
   });
-  it("retains all old dropdown entries and database, project-create and onboarding defaults", () => {
+  it("retains other dropdown entries and legacy routing while using the authorized application create default", () => {
     const settings = readFileSync(new URL("../client/src/pages/project/ProjectSettings.tsx", import.meta.url), "utf8");
     for (const id of ["gemini-3.1-pro-preview", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-pro", "gpt-4o", "gpt-4o-mini"]) expect(settings).toContain(`value="${id}"`);
-    expect(settings).toContain('<SelectItem value={GEMINI_ARGON_MODEL_ID}>{GEMINI_ARGON_LABEL}</SelectItem>');
-    expect(settings).toContain("useState(project.modelName)");
+    expect(settings).not.toContain('<SelectItem value={GEMINI_ARGON_MODEL_ID}');
+    expect(settings).toContain('<SelectValue>{isArgon ? GEMINI_ARGON_LABEL : undefined}</SelectValue>');
+    expect(settings).toContain("useState(project.modelName ?? DEFAULT_DOCUMENT_MODEL)");
     expect(settings).toContain("disabled={isGemini4}");
     for (const id of ["gemini-4-argon", "gemini-3.1-pro-preview", "gemini-3-flash-preview", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-pro"]) expect(GEMINI_MODELS.has(id)).toBe(true);
     const schema = readFileSync(new URL("../drizzle/schema.ts", import.meta.url), "utf8");
@@ -52,7 +53,7 @@ describe("Verified Gemini model registry", () => {
     expect(schema).toContain('.default("gemini-2.5-flash")');
     expect(onboarding).toContain('config.modelName = "gemini-3.1-pro-preview"');
     const create = routers.slice(routers.indexOf("  create: protectedProcedure"), routers.indexOf("  update: protectedProcedure"));
-    expect(create).not.toContain("modelName");
+    expect(create).toContain("modelName: DEFAULT_DOCUMENT_MODEL");
     for (const id of ids) { expect(schema).not.toContain(id); expect(onboarding).not.toContain(id); }
   });
   it("does not accidentally apply Gemini 4 policies to Live, TTS or unverified models", () => {
