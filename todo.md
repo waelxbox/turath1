@@ -847,3 +847,10 @@
 - [x] Add regression coverage for model selection, prompt/glossary preservation, single/two-pass behavior, and unchanged defaults; full tests 269/269, TypeScript/build/preview QA passed; audit findings documented in `docs/gemini-4-argon.md` (no publish)
 - [ ] Before the next production release, review and remediate existing October 13 dependency advisories (1 critical/10 high/6 moderate/4 low), including `proxy-addr`, `axios`, `brace-expansion`, `sharp`, `dompurify`, and `katex`; dependency files were unchanged by the Argon task
 - [ ] Benchmark Argon vs Gemini 3.1 Pro on the same public Muharaf pages with identical images, prompts, glossary, and pass count; synthetic compatibility tests are not historical-handwriting accuracy evidence
+
+## Verified Gemini refresh and Falcon scope — December 14, 2026
+- [x] Verify the seven exact requested Gemini IDs using the free paginated Google `models.list`; all seven returned `generateContent`, with sanitized evidence saved
+- [x] Add shared opt-in model metadata to settings/direct-Google registry and single/two-pass routing, preserving every existing entry, default and saved collection configuration
+- [x] Apply documented Gemini 4 reasoning/output limits, fail-closed direct routing and incomplete-output rejection; retain legacy model behavior and audit GPT proxy routing without changing it
+- [x] Complete validation: 365/365 tests across 35 files, TypeScript/build/diff checks, 14 new-model plus 2 retained-Argon synthetic desktop/mobile preview cases, and exactly one passing tiny Arabic image/schema call per newly added model; checkpoint only, never publish
+- [x] Complete research-only Falcon Arabic/H1/H1R/Falcon 3/vision/OCR scope including Arabic OCR handwriting evidence, access/licence blockers, transparent page-cost scenarios, estimated effort and recommendations; no provider setup or implementation

@@ -148,6 +148,6 @@ describe("Argon respects the existing collection and pipeline configuration", ()
     expect(settings).toContain("useState(project.modelName)");
     expect(settings).toContain("<SelectItem value={GEMINI_ARGON_MODEL_ID}>{GEMINI_ARGON_LABEL}</SelectItem>");
     expect(GEMINI_ARGON_LABEL).toBe("Gemini 4 Argon — Experimental");
-    expect(settings).toContain("disabled={isArgon}");
+    expect(settings).toContain("disabled={isGemini4}");
   });
 });

@@ -11,6 +11,7 @@ import { invokeGemini, isGeminiModel } from "./geminiClient";
 import type { Project } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 import { GEMINI_ARGON_MODEL_ID } from "../shared/experimentalModels";
+import { isNewGeminiModel, needsTextOnlyFirstPass } from "../shared/geminiModels";
 
 /**
  * Route LLM call: use direct Gemini API when GOOGLE_AI_API_KEY is set and model is Gemini,
@@ -20,7 +21,9 @@ async function callLLM(
   params: Parameters<typeof invokeLLM>[0],
   modelName: string
 ): Promise<ReturnType<typeof invokeLLM>> {
-  if (modelName === GEMINI_ARGON_MODEL_ID || (ENV.googleAiApiKey && isGeminiModel(modelName))) {
+  // New opt-in models must fail clearly on missing credentials, not silently
+  // run the proxy helper's default model. Keep legacy/GPT routing unchanged.
+  if (modelName === GEMINI_ARGON_MODEL_ID || isNewGeminiModel(modelName) || (ENV.googleAiApiKey && isGeminiModel(modelName))) {
     return invokeGemini({ ...params, model: modelName });
   }
   return invokeLLM(params);
@@ -318,10 +321,10 @@ async function runTwoPass(
   options?: { sharedMetadata?: Record<string, unknown>; perPageFields?: string[] }
 ): Promise<{ result: Record<string, unknown>; originalText: string }> {
   // Pass 1 gets glossary appended for accurate transcription of specialized terms
-  // Argon's first pass is text, not structured extraction. Preserve the stored
+  // Opt-in models' first pass is text, not structured extraction. Preserve stored
   // collection instructions and glossary, but omit our automatic JSON directive.
   // Existing models retain their exact runtime prompt behavior.
-  const pass1Prompt = buildRuntimePrompt(project, project.modelName !== GEMINI_ARGON_MODEL_ID);
+  const pass1Prompt = buildRuntimePrompt(project, !needsTextOnlyFirstPass(project.modelName));
 
   const pass2Prompt = project.pass2Prompt ?? `You are an expert archival historian and translator.
 Translate the provided transcription into English and extract structured metadata.

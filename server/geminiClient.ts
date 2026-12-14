@@ -11,7 +11,8 @@
 
 import { ENV } from "./_core/env";
 import type { InvokeParams, InvokeResult } from "./_core/llm";
-import { GEMINI_ARGON_MODEL_ID, GEMINI_ARGON_OUTPUT_BUDGET } from "../shared/experimentalModels";
+import { GEMINI_ARGON_MODEL_ID } from "../shared/experimentalModels";
+import { NEW_GEMINI_MODELS, getGemini4Policy, needsGeminiOutputGuard } from "../shared/geminiModels";
 
 // Dense archival pages frequently need more than two minutes with Gemini 3.1
 // Pro. Keep the request bounded, but avoid a TURATH-imposed premature abort.
@@ -21,6 +22,8 @@ export const GEMINI_REQUEST_TIMEOUT_MS = 300_000;
 // Uses the OpenAI-compatible endpoint: https://generativelanguage.googleapis.com/v1beta/openai/
 // Model IDs verified against the working Selim Hassan and Brovarski apps.
 export const GEMINI_MODELS = new Set([
+  // Exact IDs verified with generateContent; shared with project settings.
+  ...NEW_GEMINI_MODELS.map(model => model.id),
   // Opt-in experimental model; no defaults are changed.
   GEMINI_ARGON_MODEL_ID,
   // Gemini 3 family
@@ -41,7 +44,7 @@ export function isGeminiModel(modelName: string): boolean {
 
 /**
  * Call the Gemini API directly via its OpenAI-compatible endpoint.
- * Falls back to the Forge proxy if no GOOGLE_AI_API_KEY is set.
+ * Fails closed if no GOOGLE_AI_API_KEY is set; never substitutes a model here.
  */
 export async function invokeGemini(
   params: InvokeParams & { model: string }
@@ -66,18 +69,16 @@ export async function invokeGemini(
     return msg;
   });
 
+  const policy = getGemini4Policy(model);
   const payload: Record<string, unknown> = {
     model,
     messages: normalizedMessages,
-    max_tokens: model === GEMINI_ARGON_MODEL_ID
-      ? GEMINI_ARGON_OUTPUT_BUDGET
-      : max_tokens ?? maxTokens ?? 32768,
+    max_tokens: policy?.outputBudget ?? max_tokens ?? maxTokens ?? 32768,
   };
 
-  // Argon uses thinking levels, not sampling controls. Keep the page request
-  // bounded at the existing five-minute ceiling instead of pretending a longer
-  // client timeout solves the managed host's request deadline.
-  if (model === GEMINI_ARGON_MODEL_ID) payload.reasoning_effort = "medium";
+  // Gemini 4 uses thinking levels, not sampling controls. Keep the existing
+  // bounded request timeout; do not enable long-decode/background execution.
+  if (policy) payload.reasoning_effort = policy.reasoningEffort;
 
   const fmt = responseFormat ?? response_format;
   if (fmt) {
@@ -105,15 +106,16 @@ export async function invokeGemini(
   }
 
   const result = (await response.json()) as InvokeResult;
-  if (model === GEMINI_ARGON_MODEL_ID) {
+  if (needsGeminiOutputGuard(model)) {
     const choice = result.choices?.[0];
-    // Do not let JSON repair turn an incomplete experimental response into a
+    const label = model === GEMINI_ARGON_MODEL_ID ? "Gemini 4 Argon" : model;
+    // Do not let JSON repair turn an incomplete opt-in model response into a
     // seemingly successful transcription, or accept empty text as an empty page.
     if (choice?.finish_reason === "length") {
-      throw new Error("Gemini 4 Argon output was truncated at its reasoning/output limit. Try a smaller page or another model.");
+      throw new Error(`${label} output was truncated at its reasoning/output limit. Try a smaller page or another model.`);
     }
     if (typeof choice?.message?.content !== "string" || !choice.message.content.trim()) {
-      throw new Error("Gemini 4 Argon returned no usable transcription. Try again or select another model.");
+      throw new Error(`${label} returned no usable transcription. Try again or select another model.`);
     }
   }
   return result;

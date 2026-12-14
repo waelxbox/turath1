@@ -1,0 +1,227 @@
+{
+  "timestamp": "2026-12-14T12:31:45.600Z",
+  "scope": "One tiny synthetic printed Arabic image and structured extraction call per new model. Not a handwriting accuracy benchmark or hosted archive workflow test. Two-pass behavior is covered with mocks only.",
+  "noDatabaseOrStorageWrites": true,
+  "passed": true,
+  "requests": [
+    {
+      "requestedModel": "gemini-4-carbon",
+      "maxTokens": 32768,
+      "reasoningEffort": "medium",
+      "hasImage": true,
+      "hasStructuredSchema": true,
+      "httpStatus": 200,
+      "reportedModel": "gemini-4-carbon",
+      "finishReason": "stop",
+      "usage": {
+        "completion_tokens": 82,
+        "prompt_tokens": 1435,
+        "total_tokens": 1827
+      },
+      "elapsedMs": 5806
+    },
+    {
+      "requestedModel": "gemini-4-neon",
+      "maxTokens": 65536,
+      "reasoningEffort": "medium",
+      "hasImage": true,
+      "hasStructuredSchema": true,
+      "httpStatus": 200,
+      "reportedModel": "gemini-4-neon",
+      "finishReason": "stop",
+      "usage": {
+        "completion_tokens": 82,
+        "prompt_tokens": 1435,
+        "total_tokens": 1938
+      },
+      "elapsedMs": 5129
+    },
+    {
+      "requestedModel": "gemini-4-hydrogen",
+      "maxTokens": 65536,
+      "reasoningEffort": "medium",
+      "hasImage": true,
+      "hasStructuredSchema": true,
+      "httpStatus": 200,
+      "reportedModel": "gemini-4-hydrogen",
+      "finishReason": "stop",
+      "usage": {
+        "completion_tokens": 91,
+        "prompt_tokens": 1435,
+        "total_tokens": 1839
+      },
+      "elapsedMs": 2475
+    },
+    {
+      "requestedModel": "gemini-3.8-flash",
+      "maxTokens": 32768,
+      "reasoningEffort": "model-default",
+      "hasImage": true,
+      "hasStructuredSchema": true,
+      "httpStatus": 200,
+      "reportedModel": "gemini-3.8-flash",
+      "finishReason": "stop",
+      "usage": {
+        "completion_tokens": 67,
+        "prompt_tokens": 1204,
+        "total_tokens": 2667
+      },
+      "elapsedMs": 12292
+    },
+    {
+      "requestedModel": "gemini-3.6-flash",
+      "maxTokens": 32768,
+      "reasoningEffort": "model-default",
+      "hasImage": true,
+      "hasStructuredSchema": true,
+      "httpStatus": 200,
+      "reportedModel": "gemini-3.6-flash",
+      "finishReason": "stop",
+      "usage": {
+        "completion_tokens": 74,
+        "prompt_tokens": 1204,
+        "total_tokens": 2361
+      },
+      "elapsedMs": 5784
+    },
+    {
+      "requestedModel": "gemini-3.5-flash-lite",
+      "maxTokens": 32768,
+      "reasoningEffort": "model-default",
+      "hasImage": true,
+      "hasStructuredSchema": true,
+      "httpStatus": 200,
+      "reportedModel": "gemini-3.5-flash-lite",
+      "finishReason": "stop",
+      "usage": {
+        "completion_tokens": 78,
+        "prompt_tokens": 1204,
+        "total_tokens": 1282
+      },
+      "elapsedMs": 911
+    },
+    {
+      "requestedModel": "gemini-3.1-flash-lite",
+      "maxTokens": 32768,
+      "reasoningEffort": "model-default",
+      "hasImage": true,
+      "hasStructuredSchema": true,
+      "httpStatus": 200,
+      "reportedModel": "gemini-3.1-flash-lite",
+      "finishReason": "stop",
+      "usage": {
+        "completion_tokens": 78,
+        "prompt_tokens": 1204,
+        "total_tokens": 1282
+      },
+      "elapsedMs": 982
+    }
+  ],
+  "results": [
+    {
+      "requestedModel": "gemini-4-carbon",
+      "passed": true,
+      "result": {
+        "rawJson": {
+          "transcription": "القاهرة، 12 مايو 1932 استلم كريم نادر 125 جنيها مصريا.",
+          "english_translation": "Cairo, 12 May 1932 Karim Nader received 125 Egyptian pounds.",
+          "amount": 125,
+          "_source_image": "synthetic-arabic.png",
+          "_model": "gemini-4-carbon",
+          "_review_status": "pending"
+        },
+        "modelUsed": "gemini-4-carbon"
+      }
+    },
+    {
+      "requestedModel": "gemini-4-neon",
+      "passed": true,
+      "result": {
+        "rawJson": {
+          "transcription": "القاهرة، 12 مايو 1932 استلم كريم نادر 125 جنيها مصريا.",
+          "english_translation": "Cairo, 12 May 1932. Karim Nader received 125 Egyptian pounds.",
+          "amount": 125,
+          "_source_image": "synthetic-arabic.png",
+          "_model": "gemini-4-neon",
+          "_review_status": "pending"
+        },
+        "modelUsed": "gemini-4-neon"
+      }
+    },
+    {
+      "requestedModel": "gemini-4-hydrogen",
+      "passed": true,
+      "result": {
+        "rawJson": {
+          "transcription": "القاهرة، 12 مايو 1932 استلم كريم نادر 125 جنيها مصريا.",
+          "english_translation": "Cairo, May 12, 1932. Karim Nader received 125 Egyptian pounds.",
+          "amount": 125,
+          "_source_image": "synthetic-arabic.png",
+          "_model": "gemini-4-hydrogen",
+          "_review_status": "pending"
+        },
+        "modelUsed": "gemini-4-hydrogen"
+      }
+    },
+    {
+      "requestedModel": "gemini-3.8-flash",
+      "passed": true,
+      "result": {
+        "rawJson": {
+          "transcription": "القاهرة، 12 مايو 1932 .استلم كريم نادر 125 جنيها مصريا",
+          "english_translation": "Cairo, May 12, 1932. Karim Nader received 125 Egyptian pounds.",
+          "amount": 125,
+          "_source_image": "synthetic-arabic.png",
+          "_model": "gemini-3.8-flash",
+          "_review_status": "pending"
+        },
+        "modelUsed": "gemini-3.8-flash"
+      }
+    },
+    {
+      "requestedModel": "gemini-3.6-flash",
+      "passed": true,
+      "result": {
+        "rawJson": {
+          "transcription": "القاهرة، 12 مايو 1932\nاستلم كريم نادر 125 جنيها مصريا.",
+          "english_translation": "Cairo, 12 May 1932\nKareem Nader received 125 Egyptian pounds.",
+          "amount": 125,
+          "_source_image": "synthetic-arabic.png",
+          "_model": "gemini-3.6-flash",
+          "_review_status": "pending"
+        },
+        "modelUsed": "gemini-3.6-flash"
+      }
+    },
+    {
+      "requestedModel": "gemini-3.5-flash-lite",
+      "passed": true,
+      "result": {
+        "rawJson": {
+          "transcription": "القاهرة، 12 مايو 1932 استلم كريم نادر 125 جنيها مصريا.",
+          "english_translation": "Cairo, May 12, 1932. Karim Nader received 125 Egyptian pounds.",
+          "amount": 125,
+          "_source_image": "synthetic-arabic.png",
+          "_model": "gemini-3.5-flash-lite",
+          "_review_status": "pending"
+        },
+        "modelUsed": "gemini-3.5-flash-lite"
+      }
+    },
+    {
+      "requestedModel": "gemini-3.1-flash-lite",
+      "passed": true,
+      "result": {
+        "rawJson": {
+          "transcription": "القاهرة، 12 مايو 1932. استلم كريم نادر 125 جنيها مصريا.",
+          "english_translation": "Cairo, 12 May 1932. Karim Nader received 125 Egyptian pounds.",
+          "amount": 125,
+          "_source_image": "synthetic-arabic.png",
+          "_model": "gemini-3.1-flash-lite",
+          "_review_status": "pending"
+        },
+        "modelUsed": "gemini-3.1-flash-lite"
+      }
+    }
+  ]
+}

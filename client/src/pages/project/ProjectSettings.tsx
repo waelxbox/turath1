@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import MembersSection from "./MembersSection";
 import type { Project } from "../../../../drizzle/schema";
-import { GEMINI_ARGON_MODEL_ID, GEMINI_ARGON_LABEL, GEMINI_ARGON_NOTICE, GEMINI_ARGON_OUTPUT_BUDGET } from "@shared/experimentalModels";
+import { GEMINI_ARGON_MODEL_ID, GEMINI_ARGON_LABEL, GEMINI_ARGON_NOTICE } from "@shared/experimentalModels";
+import { NEW_GEMINI_MODELS, getGemini4Policy, getNewGeminiNotice } from "@shared/geminiModels";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,6 +44,10 @@ export default function ProjectSettings({ projectId, project }: Props) {
   const [pass2Prompt, setPass2Prompt] = useState(project.pass2Prompt ?? "");
   const [modelName, setModelName] = useState(project.modelName);
   const isArgon = modelName === GEMINI_ARGON_MODEL_ID;
+  const gemini4Policy = getGemini4Policy(modelName);
+  const isGemini4 = Boolean(gemini4Policy);
+  const newModelNotice = getNewGeminiNotice(modelName);
+  const modelDisplayName = isArgon ? "Argon" : NEW_GEMINI_MODELS.find(model => model.id === modelName)?.label;
   const [pipelineType, setPipelineType] = useState(project.pipelineType);
   const [temperature, setTemperature] = useState(project.temperature);
   const [maxTokens, setMaxTokens] = useState(project.maxTokens);
@@ -361,10 +366,14 @@ export default function ProjectSettings({ projectId, project }: Props) {
             <div>
               <Label htmlFor="project-model">AI model</Label>
               <Select value={modelName} onValueChange={setModelName}>
-                <SelectTrigger id="project-model" className="bg-background mt-1.5 w-full" aria-describedby={isArgon ? "argon-model-notice" : undefined}>
+                <SelectTrigger id="project-model" className="bg-background mt-1.5 w-full" aria-describedby={isArgon ? "argon-model-notice" : newModelNotice ? "new-gemini-model-notice" : undefined}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">New Gemini models</div>
+                  {NEW_GEMINI_MODELS.map(model => (
+                    <SelectItem key={model.id} value={model.id}>{model.label}</SelectItem>
+                  ))}
                   <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Recommended</div>
                   <SelectItem value="gemini-3.1-pro-preview">Gemini 3.1 Pro — Most accurate</SelectItem>
                   <SelectItem value="gemini-3-flash-preview">Gemini 3 Flash — Fast and capable</SelectItem>
@@ -384,6 +393,11 @@ export default function ProjectSettings({ projectId, project }: Props) {
           {isArgon && (
             <p id="argon-model-notice" className="text-xs leading-relaxed text-muted-foreground mt-3 border border-border rounded-lg p-3" role="note">
               {GEMINI_ARGON_NOTICE}
+            </p>
+          )}
+          {newModelNotice && (
+            <p id="new-gemini-model-notice" className="text-xs leading-relaxed text-muted-foreground mt-3 border border-border rounded-lg p-3" role="note">
+              {newModelNotice}
             </p>
           )}
         </section>
@@ -502,28 +516,28 @@ export default function ProjectSettings({ projectId, project }: Props) {
                   <Slider
                     value={[temperature]}
                     onValueChange={([v]) => setTemperature(v)}
-                    disabled={isArgon}
+                    disabled={isGemini4}
                     min={0} max={1} step={0.05}
                     className="mt-3"
                   />
                   <div className="flex justify-between text-xs text-muted-foreground mt-1">
                     <span>Precise</span><span>Creative</span>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-2">{isArgon ? "Argon ignores creativity settings. Your saved value is kept for other models." : "Lower = more consistent. Higher = more varied readings."}</p>
+                  <p className="text-xs text-muted-foreground mt-2">{isGemini4 ? `${modelDisplayName} ignores creativity settings. Your saved value is kept for other models.` : "Lower = more consistent. Higher = more varied readings."}</p>
                 </div>
                 <div>
-                  <Label>{isArgon ? `Argon reasoning/output budget: ${GEMINI_ARGON_OUTPUT_BUDGET.toLocaleString("en-US")}` : `Max output length: ${maxTokens}`}</Label>
+                  <Label>{gemini4Policy ? `${modelDisplayName} reasoning/output budget: ${gemini4Policy.outputBudget.toLocaleString("en-US")}` : `Max output length: ${maxTokens}`}</Label>
                   <Slider
-                    value={[isArgon ? GEMINI_ARGON_OUTPUT_BUDGET : maxTokens]}
+                    value={[gemini4Policy?.outputBudget ?? maxTokens]}
                     onValueChange={([v]) => setMaxTokens(v)}
-                    disabled={isArgon}
-                    min={256} max={32768} step={256}
+                    disabled={isGemini4}
+                    min={256} max={gemini4Policy?.outputBudget ?? 32768} step={256}
                     className="mt-3"
                   />
                   <div className="flex justify-between text-xs text-muted-foreground mt-1">
                     <span>Short</span><span>Long</span>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-2">{isArgon ? "Experimental mode uses medium reasoning and a fixed bounded budget. Your saved output length is unchanged." : "Increase for documents with lots of text."}</p>
+                  <p className="text-xs text-muted-foreground mt-2">{isGemini4 ? "This model uses medium reasoning and a fixed bounded budget. Your saved output length is unchanged." : "Increase for documents with lots of text."}</p>
                 </div>
               </div>
 
