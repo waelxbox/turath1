@@ -131,10 +131,12 @@ describe("Argon respects the existing collection and pipeline configuration", ()
     expect(JSON.stringify(config)).toBe(snapshot);
   });
 
-  it("keeps the original two-pass prompt construction for non-Argon models", async () => {
+  it("uses plain-text pass 1 for non-Argon models without changing their reasoning policy", async () => {
     fetchMock.mockResolvedValueOnce(response("Original text")).mockResolvedValueOnce(response());
     await processDocument(project({ modelName: "gemini-3.1-pro-preview", pipelineType: "two_pass" }), "image", "image/png", "synthetic.png");
-    expect(payload(0).messages[0].content).toContain("Output ONLY valid JSON. No markdown fences, no prose.");
+    expect(payload(0).messages[0].content).not.toContain("Output ONLY valid JSON. No markdown fences, no prose.");
+    expect(payload(0).messages[0].content).toContain("verbatim plain-text transcription");
+    expect(payload(0)).not.toHaveProperty("response_format");
     expect(payload(0)).not.toHaveProperty("reasoning_effort");
   });
 

@@ -11,7 +11,8 @@ import { invokeGemini, isGeminiModel } from "./geminiClient";
 import type { Project } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 import { GEMINI_ARGON_MODEL_ID } from "../shared/experimentalModels";
-import { isNewGeminiModel, needsTextOnlyFirstPass } from "../shared/geminiModels";
+import { isNewGeminiModel } from "../shared/geminiModels";
+import { normalizePass1Text, shouldUseRtlVerseMarkers, RTL_VERSE_PASS1_INSTRUCTION, reassembleRtlVerseLines } from "./twoPassText";
 
 /**
  * Route LLM call: use direct Gemini API when GOOGLE_AI_API_KEY is set and model is Gemini,
@@ -320,11 +321,12 @@ async function runTwoPass(
   pageContext?: string,
   options?: { sharedMetadata?: Record<string, unknown>; perPageFields?: string[] }
 ): Promise<{ result: Record<string, unknown>; originalText: string }> {
-  // Pass 1 gets glossary appended for accurate transcription of specialized terms
-  // Opt-in models' first pass is text, not structured extraction. Preserve stored
-  // collection instructions and glossary, but omit our automatic JSON directive.
-  // Existing models retain their exact runtime prompt behavior.
-  const pass1Prompt = buildRuntimePrompt(project, !needsTextOnlyFirstPass(project.modelName));
+  // Every model's first pass is plain transcription, never structured extraction.
+  // Preserve collection instructions/glossary, omitting the automatic JSON directive.
+  const useRtlVerseMarkers = shouldUseRtlVerseMarkers(project);
+  let pass1Prompt = buildRuntimePrompt(project, false);
+  pass1Prompt += "\n\nPASS 1 OUTPUT: Return only the verbatim plain-text transcription, with real line breaks. Do not wrap the transcription in JSON, quotes, or markdown fences. Do not translate, summarize, or extract metadata in this pass. This plain-text output rule takes precedence over any structured-output instruction above.";
+  if (useRtlVerseMarkers) pass1Prompt += `\n\n${RTL_VERSE_PASS1_INSTRUCTION}`;
 
   const pass2Prompt = project.pass2Prompt ?? `You are an expert archival historian and translator.
 Translate the provided transcription into English and extract structured metadata.
@@ -361,7 +363,10 @@ Output ONLY valid JSON.`;
   }, project.modelName);
 
   const pass1Content = pass1Response.choices[0]?.message?.content ?? "";
-  const originalText = typeof pass1Content === "string" ? pass1Content : "";
+  const originalText = reassembleRtlVerseLines(
+    normalizePass1Text(typeof pass1Content === "string" ? pass1Content : ""),
+    useRtlVerseMarkers
+  );
 
   // Pass 2: Text → translation + JSON
   const pass2Response = await callLLM({
