@@ -13,6 +13,7 @@ import { ENV } from "./_core/env";
 import { GEMINI_ARGON_MODEL_ID } from "../shared/experimentalModels";
 import { isNewGeminiModel } from "../shared/geminiModels";
 import { normalizePass1Text, shouldUseRtlVerseMarkers, RTL_VERSE_PASS1_INSTRUCTION, reassembleRtlVerseLines } from "./twoPassText";
+import { shouldUseNeonRtlCrops, buildNeonCropPass1Content, NEON_CROP_PASS1_INSTRUCTION, normalizeNeonCropLines } from "./twoPassCrops";
 
 /**
  * Route LLM call: use direct Gemini API when GOOGLE_AI_API_KEY is set and model is Gemini,
@@ -324,9 +325,11 @@ async function runTwoPass(
   // Every model's first pass is plain transcription, never structured extraction.
   // Preserve collection instructions/glossary, omitting the automatic JSON directive.
   const useRtlVerseMarkers = shouldUseRtlVerseMarkers(project);
+  const useNeonCrops = shouldUseNeonRtlCrops(project);
   let pass1Prompt = buildRuntimePrompt(project, false);
   pass1Prompt += "\n\nPASS 1 OUTPUT: Return only the verbatim plain-text transcription, with real line breaks. Do not wrap the transcription in JSON, quotes, or markdown fences. Do not translate, summarize, or extract metadata in this pass. This plain-text output rule takes precedence over any structured-output instruction above.";
-  if (useRtlVerseMarkers) pass1Prompt += `\n\n${RTL_VERSE_PASS1_INSTRUCTION}`;
+  if (useNeonCrops) pass1Prompt += `\n\n${NEON_CROP_PASS1_INSTRUCTION}`;
+  else if (useRtlVerseMarkers) pass1Prompt += `\n\n${RTL_VERSE_PASS1_INSTRUCTION}`;
 
   const pass2Prompt = project.pass2Prompt ?? `You are an expert archival historian and translator.
 Translate the provided transcription into English and extract structured metadata.
@@ -346,27 +349,29 @@ Output ONLY valid JSON.`;
   }
 
   // Pass 1: Vision → verbatim text
+  // Decode/crop before any paid request. Invalid images fail rather than silently
+  // reverting to the full-page-only Neon path that misidentified physical sides.
+  const pass1UserContent: Parameters<typeof invokeLLM>[0]["messages"][number]["content"] = useNeonCrops
+    ? await buildNeonCropPass1Content(imageBase64, mimeType, pass1UserText)
+    : [
+      { type: "image_url", image_url: { url: `data:${mimeType};base64,${imageBase64}`, detail: "high" } },
+      { type: "text", text: pass1UserText },
+    ];
   const pass1Response = await callLLM({
     messages: [
       { role: "system", content: pass1Prompt },
       {
         role: "user",
-        content: [
-          {
-            type: "image_url",
-            image_url: { url: `data:${mimeType};base64,${imageBase64}`, detail: "high" },
-          },
-          { type: "text", text: pass1UserText },
-        ],
+        content: pass1UserContent,
       },
     ],
   }, project.modelName);
 
   const pass1Content = pass1Response.choices[0]?.message?.content ?? "";
-  const originalText = reassembleRtlVerseLines(
-    normalizePass1Text(typeof pass1Content === "string" ? pass1Content : ""),
-    useRtlVerseMarkers
-  );
+  const normalizedPass1 = normalizePass1Text(typeof pass1Content === "string" ? pass1Content : "");
+  const originalText = useNeonCrops
+    ? normalizeNeonCropLines(normalizedPass1)
+    : reassembleRtlVerseLines(normalizedPass1, useRtlVerseMarkers);
 
   // Pass 2: Text → translation + JSON
   const pass2Response = await callLLM({

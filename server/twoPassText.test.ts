@@ -16,12 +16,26 @@ vi.mock("./geminiClient", () => ({
   invokeGemini: mocks.gemini,
   isGeminiModel: (model: string) => model.startsWith("gemini-"),
 }));
+// This older suite intentionally uses non-image base64. Exercise the real gate
+// and normalizer, but leave actual pixels/crop construction to twoPassCrops.test.
+vi.mock("./twoPassCrops", async importOriginal => {
+  const actual = await importOriginal<typeof import("./twoPassCrops")>();
+  return {
+    ...actual,
+    buildNeonCropPass1Content: vi.fn(async (imageBase64: string, mimeType: string, userText: string) => [
+      { type: "image_url", image_url: { url: `data:${mimeType};base64,${imageBase64}`, detail: "high" } },
+      { type: "text", text: userText },
+    ]),
+  };
+});
 
 import {
   normalizePass1Text,
   shouldUseRtlVerseMarkers,
   reassembleRtlVerseLines,
+  RTL_VERSE_PASS1_INSTRUCTION,
 } from "./twoPassText";
+import { NEON_CROP_PASS1_INSTRUCTION } from "./twoPassCrops";
 import { processDocument } from "./transcriptionEngine";
 
 const R = "⟦R⟧";
@@ -295,7 +309,9 @@ describe.each(models)("processDocument mocked regression: %s", model => {
   it("keeps pass1 plain-text for every model family and passes only normalized, reassembled text to pass2", async () => {
     const config = project(model);
     const snapshot = JSON.stringify(config);
-    const rawText = `  Synthetic heading  \r\n${L} left one ${R} right one\r\nOrdinary prose\r\n${R} right two ${L} left two\r\nMarginalia`;
+    const rightMarker = model === "gemini-4-neon" ? "⟦A⟧" : R;
+    const leftMarker = model === "gemini-4-neon" ? "⟦B⟧" : L;
+    const rawText = `  Synthetic heading  \r\n${leftMarker} left one ${rightMarker} right one\r\nOrdinary prose\r\n${rightMarker} right two ${leftMarker} left two\r\nMarginalia`;
     const cleanedText = "  Synthetic heading  \r\nright one   left one\r\nOrdinary prose\r\nright two   left two\r\nMarginalia";
     const provider = activeMock(model);
     provider.mockResolvedValueOnce(reply(`\`\`\`json\n${JSON.stringify({ transcription: rawText })}\n\`\`\``))
@@ -319,8 +335,17 @@ describe.each(models)("processDocument mocked regression: %s", model => {
     expect(first.messages[0].content).toContain("قلم: Synthetic pen term");
     expect(messageText(first)).not.toContain("Output ONLY valid JSON. No markdown fences, no prose.");
     expect(messageText(first)).toMatch(/plain[ -]text|verbatim text|text[ -]only|text only/i);
-    expect(messageText(first)).toContain(R);
-    expect(messageText(first)).toContain(L);
+    if (model === "gemini-4-neon") {
+      expect(messageText(first)).toContain("⟦A⟧");
+      expect(messageText(first)).toContain("⟦B⟧");
+      expect(messageText(first)).toContain(NEON_CROP_PASS1_INSTRUCTION);
+      expect(messageText(first)).not.toContain(RTL_VERSE_PASS1_INSTRUCTION);
+    } else {
+      expect(messageText(first)).toContain(R);
+      expect(messageText(first)).toContain(L);
+      expect(messageText(first)).not.toContain("⟦A⟧");
+      expect(messageText(first)).not.toContain("⟦B⟧");
+    }
     expect(messageText(first)).toContain("Synthetic previous page");
     expect(first.messages[1].content).toEqual(expect.arrayContaining([
       expect.objectContaining({ type: "image_url", image_url: { url: "data:image/png;base64,c3ludGhldGlj", detail: "high" } }),
@@ -330,6 +355,8 @@ describe.each(models)("processDocument mocked regression: %s", model => {
     expect(second.messages[1].content).toContain("Synthetic collection");
     expect(second.messages[1].content).not.toContain(R);
     expect(second.messages[1].content).not.toContain(L);
+    expect(second.messages[1].content).not.toContain("⟦A⟧");
+    expect(second.messages[1].content).not.toContain("⟦B⟧");
     expect(second.messages[1].content).not.toContain("```json");
     expect(second.response_format).toMatchObject({ type: "json_schema", json_schema: { schema: { properties: { amount: { type: "number" } } } } });
     expect(result.originalText).toBe(cleanedText);
@@ -359,6 +386,8 @@ describe.each(models)("processDocument mocked regression: %s", model => {
     expect(messageText(single)).toContain("Output ONLY valid JSON. No markdown fences, no prose.");
     expect(messageText(single)).not.toContain(R);
     expect(messageText(single)).not.toContain(L);
+    expect(messageText(single)).not.toContain("⟦A⟧");
+    expect(messageText(single)).not.toContain("⟦B⟧");
     expect(messageText(single)).not.toMatch(/PHYSICAL-SIDE PROTOCOL/i);
     expect(single.messages[0].content).toContain(config.systemPrompt);
     expect(single.messages[0].content).toContain("Nadir: Synthetic preferred spelling");
